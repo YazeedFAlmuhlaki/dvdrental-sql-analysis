@@ -8,7 +8,7 @@ Joins, CTEs, window functions, and aggregations to answer four business question
 ## Contents
 - `queries.txt` — all four SQL queries, well-formatted and commented by question.
 - `report.pdf` — concise slide deck with charts, titles, and brief explanations.
-- 
+
 
 > Note: The sample database dump is **not** included. See Setup below.
 
