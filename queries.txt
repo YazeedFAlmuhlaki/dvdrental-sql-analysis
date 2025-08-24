@@ -1,0 +1,117 @@
+/* This query answers Question Set 1 – Question 1: it lists every family movie, its category, and the number of times it was rented */
+
+
+SELECT 
+  f.title AS film_title, 
+  c.name AS film_category, 
+  Count(*) AS rental_count 
+FROM 
+  film f 
+  INNER JOIN inventory i ON f.film_id = i.film_id 
+  INNER JOIN rental r ON r.inventory_id = i.inventory_id 
+  INNER JOIN film_category fc ON f.film_id = fc.film_id 
+  INNER JOIN category c ON c.category_id = fc.category_id 
+WHERE 
+  c.name IN (
+    'Animation', 'Children', 'Classics', 
+    'Comedy', 'Family', 'Music'
+  ) 
+GROUP BY film_category, film_title 
+ORDER BY film_category, film_title;
+ 
+------
+
+/* This query answers Question Set 1 – Question 2:
+   It computes quartiles (Q1–Q4) of film.rental_duration across ALL films (via NTILE(4)),
+   then filters to the six family categories and returns title, category name,
+   rental_duration, and the quartile (standard_quartile). */
+
+
+WITH all_films_q AS (
+    SELECT 
+      f.film_id, 
+      f.title, 
+      f.rental_duration, 
+      NTILE(4) OVER (ORDER BY f.rental_duration, f.film_id) AS standard_quartile 
+    FROM 
+      film f
+) 
+SELECT 
+  af.title, 
+  c.name, 
+  af.rental_duration, 
+  af.standard_quartile 
+FROM 
+  all_films_q af 
+  INNER JOIN film_category fc ON af.film_id = fc.film_id 
+  INNER JOIN category c ON fc.category_id = c.category_id 
+WHERE 
+  c.name IN (
+    'Animation', 'Children', 'Classics', 
+    'Comedy', 'Family', 'Music'
+  ) 
+ORDER BY rental_duration,standard_quartile;
+
+
+-----
+
+/* This query answers Question Set 2 – Question 1:
+   It returns, for every year and month, the number of rental orders each store fulfilled.
+   Months are based on rental_date, and each rental is attributed via rental.staff_id → staff.store_id.
+   Output columns: rental_year, rental_month, store_id, count_rentals. */
+
+SELECT 
+  DATE_PART('month', rental_date) AS Rental_month, 
+  DATE_PART('year', rental_date) AS Rental_year, 
+  store.store_id AS Store_ID, 
+  COUNT(*) AS Count_rentals 
+FROM 
+  rental 
+  INNER JOIN staff ON rental.staff_id = staff.staff_id 
+  INNER JOIN store ON staff.store_id = store.store_id 
+GROUP BY 1, 2, 3 
+ORDER BY 
+  Count_rentals DESC;
+
+
+
+-----
+
+/* This query answers Question Set 2 – Question 2:
+   Top 10 customers by total payments in 2007, then monthly breakdown
+   (pay_mon, monthly payment count, and monthly amount) for those customers. */
+
+
+WITH top_ten_customers AS (
+    SELECT 
+      c.customer_id, 
+      SUM(amount) as total_sum 
+    FROM 
+      customer c 
+      INNER JOIN payment p ON p.customer_id = c.customer_id 
+      WHERE DATE_PART('year', payment_date) = 2007 
+      GROUP BY 1 
+      ORDER BY total_sum DESC 
+      LIMIT 10
+) 
+SELECT 
+  DATE_TRUNC('month', payment_date) AS pay_mon, 
+  first_name || ' ' || last_name AS fullname, 
+  COUNT(*) AS pay_countpermon, 
+  SUM(amount) AS pay_amount 
+FROM 
+  customer c 
+  INNER JOIN payment p ON p.customer_id = c.customer_id 
+WHERE 
+  DATE_PART('year', payment_date) = 2007 
+  AND c.customer_id IN (
+    SELECT 
+      customer_id 
+    FROM 
+      top_ten_customers
+  ) 
+GROUP BY 1,2 
+ORDER BY fullname;
+
+
+
